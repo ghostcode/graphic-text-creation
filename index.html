@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>红书图文创作工具</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Noto+Serif+SC:wght@400;700;900&family=ZCOOL+KuaiLe&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Ma+Shan+Zheng&family=Liu+Jian+Mao+Cao&family=Zhi+Mang+Xing&family=Long+Cang&display=swap"
+    rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #F7F8FA;
+      --panel: #FFFFFF;
+      --accent: #FF6B6B;
+      --text: #1A1A2E;
+      --text-muted: #6B7280;
+      --border: #E5E7EB;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.12);
+    }
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .header {
+      height: 60px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .logo-text {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(255, 107, 107, 0.4);
+    }
+
+    .main {
+      display: flex;
+      height: calc(100vh - 60px);
+    }
+
+    .toolbar {
+      width: 260px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .toolbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .toolbar-section {
+      flex-shrink: 0;
+    }
+
+    .toolbar-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .template-item {
+      aspect-ratio: 3/4;
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .template-item:hover {
+      transform: scale(1.03);
+    }
+
+    .template-item.active {
+      border-color: var(--accent);
+    }
+
+    .template-item canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .template-name {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 6px 4px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+      color: white;
+      font-size: 10px;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .tool-btn {
+      padding: 10px 4px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    .tool-btn:hover {
+      background: white;
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+    }
+
+    .tool-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .sticker-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+
+    .sticker-item {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 6px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.2s ease;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .sticker-item:hover {
+      background: #EAEAEA;
+      transform: scale(1.08);
+    }
+
+    .sticker-badge {
+      background: linear-gradient(135deg, #FF6B6B, #FF8E53);
+      color: white;
+      border-radius: 4px;
+      font-size: 9px;
+      padding: 0 2px;
+    }
+
+    .sticker-badge:hover {
+      background: linear-gradient(135deg, #E05A5A, #E07A43);
+    }
+
+    .canvas-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      background: linear-gradient(45deg, #E8E8E8 25%, transparent 25%), linear-gradient(-45deg, #E8E8E8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E8E8E8 75%), linear-gradient(-45deg, transparent 75%, #E8E8E8 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #F0F0F0;
+    }
+
+    .canvas-container {
+      position: relative;
+      box-shadow: var(--shadow-lg);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #mainCanvas {
+      display: block;
+      cursor: default;
+    }
+
+    .properties {
+      width: 280px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .property-section {
+      margin-bottom: 16px;
+    }
+
+    .property-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .property-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .property-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+    }
+
+    .property-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .property-row .property-input {
+      flex: 1;
+    }
+
+    .color-picker-wrapper {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.1);
+    }
+
+    .color-swatch.active {
+      border-color: var(--text);
+    }
+
+    /* 自定义字体下拉菜单样式 */
+    .font-select-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .font-select-header {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.2s ease;
+    }
+
+    .font-select-header:hover {
+      border-color: var(--accent);
+    }
+
+    .font-select-header.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+    }
+
+    .font-select-arrow {
+      font-size: 10px;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+    }
+
+    .font-select-header.active .font-select-arrow {
+      transform: rotate(180deg);
+    }
+
+    .font-select-options {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-top: 4px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    .font-select-options.show {
+      display: block;
+      animation: fadeIn 0.15s ease;
+    }
+
+    .font-select-option {
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      border-bottom: 1px solid #f0f0f0;
+      transition: background 0.15s;
+    }
+
+    .font-select-option:last-child {
+      border-bottom: none;
+    }
+
+    .font-select-option:hover {
+      background: var(--bg);
+    }
+
+    .font-select-option.selected {
+      background: rgba(255, 107, 107, 0.1);
+      color: var(--accent);
+    }
+
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      outline: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .slider-value {
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .no-selection {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 30px 16px;
+    }
+
+    .no-selection svg {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .no-selection p {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .layer-list {
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 3px;
+      transition: all 0.2s ease;
+    }
+
+    .layer-item:hover {
+      background: var(--bg);
+    }
+
+    .layer-item.selected {
+      background: rgba(255, 107, 107, 0.1);
+      border: 1px solid var(--accent);
+    }
+
+    .layer-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .layer-name {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .layer-actions {
+      display: flex;
+      gap: 2px;
+    }
+
+    .layer-action-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .layer-action-btn:hover {
+      background: var(--bg);
+      color: var(--accent);
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.25s ease;
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+    }
+
+    .clear-btn {
+      color: #E53935;
+      border-color: #E53935;
+    }
+
+    .clear-btn:hover {
+      background: #FFEBEE;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">红</div>
+      <span class="logo-text">图文创作工具</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-outline clear-btn" onclick="clearAllContent()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+        清空内容
+      </button>
+      <button class="btn btn-outline" onclick="resetCanvas()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        重置全部
+      </button>
+      <button class="btn btn-primary" onclick="exportImage()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7,10 12,15 17,10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        导出图片
+      </button>
+    </div>
+  </header>
+
+  <main class="main">
+    <aside class="toolbar">
+      <div class="toolbar-section">
+        <div class="toolbar-title">模板风格</div>
+        <div class="template-grid" id="templateGrid"></div>
+      </div>
+      <div class="toolbar-section">
+        <div class="toolbar-title">添加元素</div>
+        <div class="tool-grid">
+          <button class="tool-btn" onclick="addText('title')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M4 7V4h16v3" />
+              <path d="M9 20h6" />
+              <path d="M12 4v16" />
+            </svg>标题</button>
+          <button class="tool-btn" onclick="addText('body')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="15" y2="18" />
+            </svg>正文</button>
+          <button class="tool-btn" onclick="addShape('rect')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+            </svg>矩形</button>
+          <button class="tool-btn" onclick="addShape('circle')"><svg viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+            </svg>圆形</button>
+          <button class="tool-btn" onclick="addShape('line')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <line x1="5" y1="19" x2="19" y2="5" />
+            </svg>线条</button>
+          <button class="tool-btn" onclick="uploadImage()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="m21 15-5-5L5 21" />
+            </svg>图片</button>
+        </div>
+      </div>
+      <div class="toolbar-section">
+        <div class="toolbar-title">装饰贴纸</div>
+        <div class="sticker-grid" id="stickerGrid"></div>
+      </div>
+      <div class="toolbar-section">
+        <div class="toolbar-title">背景图片</div>
+        <button class="btn btn-outline" style="width:100%;padding:10px" onclick="uploadBackground()"><svg width="14"
+            height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17,8 12,3 7,8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>上传背景图</button>
+      </div>
+    </aside>
+
+    <div class="canvas-area">
+      <div class="canvas-container"><canvas id="mainCanvas" width="540" height="720"></canvas></div>
+    </div>
+
+    <aside class="properties" id="propertiesPanel">
+      <div class="no-selection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+        </svg>
+        <p>选择画布上的元素<br>或添加新元素开始编辑</p>
+      </div>
+    </aside>
+  </main>
+
+  <input type="file" id="imageInput" accept="image/*" style="display:none">
+  <input type="file" id="bgInput" accept="image/*" style="display:none">
+
+  <script>
+    const CANVAS_WIDTH = 540;
+    const CANVAS_HEIGHT = 720;
+
+    const templates = [
+      { name: '简约白', bg: { type: 'solid', color: '#FFFFFF' } },
+      { name: '温柔粉', bg: { type: 'gradient', colors: ['#FFE5EC', '#FFF5F5'], angle: 135 } },
+      { name: '清新绿', bg: { type: 'gradient', colors: ['#E8F5E9', '#F1F8E9'], angle: 180 } },
+      { name: '天空蓝', bg: { type: 'gradient', colors: ['#E3F2FD', '#F3E5F5'], angle: 45 } },
+      { name: '日落橙', bg: { type: 'gradient', colors: ['#FFF3E0', '#FFEBEE'], angle: 90 } },
+      { name: '暗夜黑', bg: { type: 'gradient', colors: ['#1A1A2E', '#16213E'], angle: 180 } }
+    ];
+
+    const stickers = [
+      { type: 'text', content: '推荐', style: 'badge' }, { type: 'text', content: '必看', style: 'badge' },
+      { type: 'text', content: '干货', style: 'badge' }, { type: 'text', content: '收藏', style: 'badge' },
+      { type: 'text', content: 'TOP', style: 'text' }, { type: 'text', content: 'NEW', style: 'text' },
+      { type: 'text', content: 'HOT', style: 'text' }, { type: 'text', content: 'VLOG', style: 'text' },
+      { type: 'shape', shape: 'star' }, { type: 'shape', shape: 'heart' },
+      { type: 'shape', shape: 'sparkle' }, { type: 'shape', shape: 'arrow' }
+    ];
+
+    const colorPresets = ['#1A1A2E', '#FFFFFF', '#FF6B6B', '#FF8E53', '#FFC107', '#4CAF50', '#00BCD4', '#3F51B5', '#9C27B0', '#E91E63'];
+
+    const fonts = [
+      { name: '思源黑体', value: 'Noto Sans SC' },
+      { name: '思源宋体', value: 'Noto Serif SC' },
+      { name: '快乐体', value: 'ZCOOL KuaiLe' },
+      { name: '黄油体', value: 'ZCOOL QingKe HuangYou' },
+      { name: '小薇体', value: 'ZCOOL XiaoWei' },
+      { name: '马善政楷', value: 'Ma Shan Zheng' },
+      { name: '刘建毛草', value: 'Liu Jian Mao Cao' },
+      { name: '智芒行', value: 'Zhi Mang Xing' },
+      { name: '龙藏体', value: 'Long Cang' },
+      { name: '宋体', value: 'SimSun, serif' },
+      { name: '楷体', value: 'KaiTi, serif' },
+      { name: '黑体', value: 'SimHei, sans-serif' },
+      { name: '微软雅黑', value: '"Microsoft YaHei", sans-serif' },
+      { name: '华文行楷', value: 'STXingkai, cursive' }
+    ];
+
+    let canvas, ctx, elements = [], selectedElement = null, currentTemplate = 0;
+    let background = { type: 'solid', color: '#FFFFFF' };
+    let isDragging = false, isResizing = false, isRotating = false;
+    let dragOffset = { x: 0, y: 0 }, resizeHandle = null, initialAngle = 0, initialMouseAngle = 0;
+
+    // 字体下拉菜单相关函数
+    function toggleFontDropdown(headerEl) {
+      const container = headerEl.parentElement;
+      const options = container.querySelector('.font-select-options');
+      const isOpen = options.classList.contains('show');
+
+      // 关闭所有其他下拉菜单
+      document.querySelectorAll('.font-select-options.show').forEach(el => {
+        el.classList.remove('show');
+        el.parentElement.querySelector('.font-select-header').classList.remove('active');
+      });
+
+      if (!isOpen) {
+        options.classList.add('show');
+        headerEl.classList.add('active');
+      }
+    }
+
+    function selectFontOption(fontValue, fontName) {
+      if (selectedElement) {
+        updateProperty('fontFamily', fontValue);
+      }
+      // 关闭下拉菜单
+      const options = document.querySelector('.font-select-options.show');
+      if (options) {
+        options.classList.remove('show');
+        options.parentElement.querySelector('.font-select-header').classList.remove('active');
+      }
+    }
+
+    // 点击其他地方关闭下拉菜单
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.font-select-container')) {
+        document.querySelectorAll('.font-select-options.show').forEach(el => {
+          el.classList.remove('show');
+          el.parentElement.querySelector('.font-select-header').classList.remove('active');
+        });
+      }
+    });
+
+    function init() {
+      canvas = document.getElementById('mainCanvas');
+      if (!canvas) return;
+      ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      renderTemplateGrid();
+      renderStickerGrid();
+      setupCanvasEvents();
+      setupFileInputs();
+      applyTemplate(0, false);
+    }
+
+    function renderTemplateGrid() {
+      const grid = document.getElementById('templateGrid');
+      grid.innerHTML = '';
+      templates.forEach((t, i) => {
+        const item = document.createElement('div');
+        item.className = `template-item ${i === currentTemplate ? 'active' : ''}`;
+        item.onclick = () => applyTemplate(i, false);
+        const miniC = document.createElement('canvas');
+        miniC.width = 80; miniC.height = 106;
+        const mCtx = miniC.getContext('2d');
+        if (mCtx) drawBackground(mCtx, t.bg, 80, 106);
+        const name = document.createElement('div');
+        name.className = 'template-name'; name.textContent = t.name;
+        item.appendChild(miniC); item.appendChild(name);
+        grid.appendChild(item);
+      });
+    }
+
+    function renderStickerGrid() {
+      const grid = document.getElementById('stickerGrid');
+      grid.innerHTML = '';
+      stickers.forEach(s => {
+        const item = document.createElement('div');
+        item.className = `sticker-item ${s.style === 'badge' ? 'sticker-badge' : ''}`;
+        item.innerHTML = s.type === 'text' ? s.content : getShapeIcon(s.shape);
+        item.title = s.content || s.shape;
+        item.onclick = () => addSticker(s);
+        grid.appendChild(item);
+      });
+    }
+
+    function getShapeIcon(shape) {
+      return { star: '★', heart: '♥', sparkle: '✦', arrow: '→' }[shape] || '●';
+    }
+
+    function render() {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      drawBackground(ctx, background, CANVAS_WIDTH, CANVAS_HEIGHT);
+      elements.forEach(el => drawElement(ctx, el));
+      if (selectedElement) drawSelectionBox(selectedElement);
+    }
+
+    function drawBackground(ctx, bg, w, h) {
+      if (bg.type === 'solid') { ctx.fillStyle = bg.color; ctx.fillRect(0, 0, w, h); }
+      else if (bg.type === 'gradient') {
+        const rad = (bg.angle || 0) * Math.PI / 180;
+        const grad = ctx.createLinearGradient(w / 2 - Math.cos(rad) * w / 2, h / 2 - Math.sin(rad) * h / 2, w / 2 + Math.cos(rad) * w / 2, h / 2 + Math.sin(rad) * h / 2);
+        grad.addColorStop(0, bg.colors[0]); grad.addColorStop(1, bg.colors[1]);
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      } else if (bg.type === 'image' && bg.image) ctx.drawImage(bg.image, 0, 0, w, h);
+    }
+
+    function drawElement(ctx, el) {
+      ctx.save();
+      ctx.translate(el.x + el.width / 2, el.y + el.height / 2);
+      ctx.rotate(el.rotation || 0);
+      ctx.translate(-(el.x + el.width / 2), -(el.y + el.height / 2));
+      ctx.globalAlpha = Math.max(0, Math.min(1, el.opacity || 1));
+
+      if (el.type === 'text') drawText(ctx, el);
+      else if (el.type === 'shape') drawShape(ctx, el);
+      else if (el.type === 'image' && el.image) ctx.drawImage(el.image, el.x, el.y, el.width, el.height);
+
+      ctx.restore();
+    }
+
+    function drawText(ctx, el) {
+      if (el.bgColor && el.bgColor !== 'transparent') {
+        ctx.fillStyle = el.bgColor;
+        const p = el.padding || 10;
+        if (el.bgRadius) roundRect(ctx, el.x - p, el.y - p, el.width + p * 2, el.height + p * 2, el.bgRadius);
+        else ctx.fillRect(el.x - p, el.y - p, el.width + p * 2, el.height + p * 2);
+      }
+      ctx.font = `${el.fontWeight || '700'} ${Math.max(12, el.fontSize)}px ${el.fontFamily || 'Noto Sans SC'}`;
+      ctx.fillStyle = el.color || '#1A1A2E';
+      ctx.textBaseline = 'top';
+      if (el.strokeWidth > 0) { ctx.strokeStyle = el.strokeColor || '#FFF'; ctx.lineWidth = el.strokeWidth * 2; ctx.strokeText(el.content || '', el.x, el.y); }
+      ctx.fillText(el.content || '', el.x, el.y);
+    }
+
+    function drawShape(ctx, el) {
+      ctx.fillStyle = el.color || '#FF6B6B';
+      ctx.strokeStyle = el.strokeColor || '#333';
+      ctx.lineWidth = el.strokeWidth || 0;
+
+      const w = Math.max(1, el.width), h = Math.max(1, el.height);
+      ctx.beginPath();
+
+      switch (el.shape) {
+        case 'rect':
+          const r = Math.min(el.radius || 0, Math.min(w, h) / 2);
+          ctx.roundRect(el.x, el.y, w, h, r);
+          break;
+        case 'circle':
+          ctx.ellipse(el.x + w / 2, el.y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+          break;
+        case 'line':
+          ctx.strokeStyle = el.color || '#FF6B6B'; ctx.lineWidth = el.strokeWidth || 2;
+          ctx.moveTo(el.x, el.y); ctx.lineTo(el.x + w, el.y + h);
+          ctx.stroke(); return;
+        case 'star':
+          starPath(ctx, el.x + w / 2, el.y + h / 2, 5, w / 2, w / 4);
+          break;
+        case 'heart':
+          heartPath(ctx, el.x + w / 2, el.y + h / 2, w / 2);
+          break;
+        case 'sparkle':
+          starPath(ctx, el.x + w / 2, el.y + h / 2, 4, w / 2, w / 6);
+          break;
+        case 'arrow':
+          arrowPath(ctx, el.x, el.y, w, h);
+          break;
+      }
+      ctx.fill();
+      if (el.strokeWidth > 0) ctx.stroke();
+    }
+
+    function starPath(ctx, cx, cy, spikes, outerR, innerR) {
+      let rot = -Math.PI / 2;
+      const step = Math.PI / spikes;
+      ctx.moveTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+    }
+
+    function heartPath(ctx, cx, cy, size) {
+      ctx.moveTo(cx, cy + size * 0.3);
+      ctx.bezierCurveTo(cx, cy, cx - size, cy, cx - size, cy + size * 0.3);
+      ctx.bezierCurveTo(cx - size, cy + size * 0.8, cx, cy + size * 1.2, cx, cy + size * 1.2);
+      ctx.bezierCurveTo(cx, cy + size * 1.2, cx + size, cy + size * 0.8, cx + size, cy + size * 0.3);
+      ctx.bezierCurveTo(cx + size, cy, cx, cy, cx, cy + size * 0.3);
+    }
+
+    function arrowPath(ctx, x, y, w, h) {
+      const cx = x + w / 2, cy = y + h / 2;
+      ctx.moveTo(x + w, cy);
+      ctx.lineTo(cx, y);
+      ctx.lineTo(cx, y + h * 0.35);
+      ctx.lineTo(x, y + h * 0.35);
+      ctx.lineTo(x, y + h * 0.65);
+      ctx.lineTo(cx, y + h * 0.65);
+      ctx.lineTo(cx, y + h);
+      ctx.closePath();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+    }
+
+    function drawSelectionBox(el) {
+      ctx.save();
+      ctx.translate(el.x + el.width / 2, el.y + el.height / 2);
+      ctx.rotate(el.rotation || 0);
+      ctx.translate(-(el.x + el.width / 2), -(el.y + el.height / 2));
+      ctx.strokeStyle = '#FF6B6B'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+      ctx.strokeRect(el.x - 5, el.y - 5, el.width + 10, el.height + 10); ctx.setLineDash([]);
+      [[el.x - 5, el.y - 5], [el.x + el.width + 5, el.y - 5], [el.x - 5, el.y + el.height + 5], [el.x + el.width + 5, el.y + el.height + 5]].forEach(p => {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fillStyle = '#FFF'; ctx.fill(); ctx.stroke();
+      });
+      ctx.beginPath(); ctx.moveTo(el.x + el.width / 2, el.y - 5); ctx.lineTo(el.x + el.width / 2, el.y - 30); ctx.stroke();
+      ctx.beginPath(); ctx.arc(el.x + el.width / 2, el.y - 35, 8, 0, Math.PI * 2); ctx.fillStyle = '#FF6B6B'; ctx.fill();
+      ctx.restore();
+    }
+
+    function applyTemplate(index, clear = true) {
+      currentTemplate = index;
+      background = JSON.parse(JSON.stringify(templates[index].bg));
+      if (clear) elements = [];
+      selectedElement = null;
+      renderTemplateGrid(); render(); updatePropertiesPanel();
+    }
+
+    function clearAllContent() { elements = []; selectedElement = null; render(); updatePropertiesPanel(); }
+    function resetCanvas() { elements = []; selectedElement = null; background = { type: 'solid', color: '#FFFFFF' }; currentTemplate = 0; renderTemplateGrid(); render(); updatePropertiesPanel(); }
+
+    function addText(type) {
+      const isDark = background.type === 'gradient' && background.colors && background.colors[0] === '#1A1A2E';
+      const el = { id: Date.now(), type: 'text', content: type === 'title' ? '点击编辑标题' : '点击编辑正文', x: 50, y: type === 'title' ? 80 : 200, fontSize: type === 'title' ? 48 : 24, fontFamily: 'Noto Sans SC', fontWeight: type === 'title' ? '900' : '400', color: isDark ? '#FFF' : '#1A1A2E', width: 100, height: 40, opacity: 1, rotation: 0, strokeWidth: 0, strokeColor: '#FFF' };
+      ctx.font = `${el.fontWeight} ${el.fontSize}px ${el.fontFamily}`; el.width = ctx.measureText(el.content).width; el.height = el.fontSize;
+      elements.push(el); selectedElement = el; render(); updatePropertiesPanel();
+    }
+
+    function addShape(shape) {
+      const el = { id: Date.now(), type: 'shape', shape, x: CANVAS_WIDTH / 2 - 50, y: CANVAS_HEIGHT / 2 - 50, width: 100, height: shape === 'line' ? 2 : 100, color: '#FF6B6B', strokeWidth: shape === 'line' ? 4 : 0, strokeColor: '#FFF', opacity: 1, rotation: 0, radius: 0 };
+      elements.push(el); selectedElement = el; render(); updatePropertiesPanel();
+    }
+
+    function addSticker(sticker) {
+      let el;
+      if (sticker.type === 'text') {
+        el = { id: Date.now(), type: 'text', content: sticker.content, x: CANVAS_WIDTH / 2 - 40, y: CANVAS_HEIGHT / 2, fontSize: sticker.style === 'badge' ? 20 : 28, fontFamily: 'Noto Sans SC', fontWeight: '700', color: '#FFFFFF', bgColor: sticker.style === 'badge' ? '#FF6B6B' : 'transparent', bgRadius: sticker.style === 'badge' ? 6 : 0, padding: sticker.style === 'badge' ? 10 : 0, width: 80, height: 40, opacity: 1, rotation: 0, strokeWidth: sticker.style === 'badge' ? 0 : 2, strokeColor: '#333' };
+        ctx.font = `${el.fontWeight} ${el.fontSize}px ${el.fontFamily}`; el.width = ctx.measureText(el.content).width; el.height = el.fontSize;
+      } else {
+        el = { id: Date.now(), type: 'shape', shape: sticker.shape, x: CANVAS_WIDTH / 2 - 25, y: CANVAS_HEIGHT / 2 - 25, width: 50, height: 50, color: '#FFFFFF', strokeWidth: 2, strokeColor: '#333333', opacity: 1, rotation: 0 };
+      }
+      elements.push(el); selectedElement = elements[elements.length - 1]; render(); updatePropertiesPanel();
+    }
+
+    function uploadImage() { document.getElementById('imageInput').click(); }
+    function uploadBackground() { document.getElementById('bgInput').click(); }
+
+    function setupFileInputs() {
+      document.getElementById('imageInput').onchange = e => {
+        const file = e.target.files[0];
+        if (file) { const img = new Image(); img.onload = () => { const s = Math.min(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height, 1); elements.push({ id: Date.now(), type: 'image', image: img, x: (CANVAS_WIDTH - img.width * s) / 2, y: (CANVAS_HEIGHT - img.height * s) / 2, width: img.width * s, height: img.height * s, opacity: 1, rotation: 0 }); render(); updatePropertiesPanel(); }; img.src = URL.createObjectURL(file); }
+        e.target.value = '';
+      };
+      document.getElementById('bgInput').onchange = e => {
+        const file = e.target.files[0];
+        if (file) { const img = new Image(); img.onload = () => { background = { type: 'image', image: img }; render(); }; img.src = URL.createObjectURL(file); }
+        e.target.value = '';
+      };
+    }
+
+    function deleteSelected() { if (selectedElement) { elements = elements.filter(e => e.id !== selectedElement.id); selectedElement = null; render(); updatePropertiesPanel(); } }
+
+    // 重写 Canvas 事件处理，确保逻辑清晰
+    function setupCanvasEvents() {
+      canvas.onmousedown = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
+        const y = (e.clientY - rect.top) * (CANVAS_HEIGHT / rect.height);
+
+        if (selectedElement) {
+          const handle = getResizeHandle(x, y, selectedElement);
+          if (handle) {
+            isResizing = true;
+            resizeHandle = handle;
+            return;
+          }
+          if (isOnRotateHandle(x, y, selectedElement)) {
+            isRotating = true;
+            initialAngle = selectedElement.rotation || 0;
+            initialMouseAngle = Math.atan2(y - (selectedElement.y + selectedElement.height / 2), x - (selectedElement.x + selectedElement.width / 2));
+            return;
+          }
+        }
+
+        const clicked = getElementAt(x, y);
+        if (clicked) {
+          selectedElement = clicked;
+          isDragging = true;
+          dragOffset = { x: x - clicked.x, y: y - clicked.y };
+        } else {
+          selectedElement = null;
+        }
+        render();
+        updatePropertiesPanel();
+      };
+
+      canvas.onmousemove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
+        const y = (e.clientY - rect.top) * (CANVAS_HEIGHT / rect.height);
+
+        if (isDragging && selectedElement) {
+          selectedElement.x = x - dragOffset.x;
+          selectedElement.y = y - dragOffset.y;
+          render();
+        } else if (isResizing && selectedElement) {
+          resizeElement(x, y);
+          render();
+        } else if (isRotating && selectedElement) {
+          selectedElement.rotation = initialAngle + Math.atan2(y - (selectedElement.y + selectedElement.height / 2), x - (selectedElement.x + selectedElement.width / 2)) - initialMouseAngle;
+          render();
+        } else {
+          // 鼠标样式逻辑
+          if (selectedElement) {
+            const handle = getResizeHandle(x, y, selectedElement);
+            if (handle) {
+              // 根据不同角设置不同的光标
+              if (handle.name === 'nw' || handle.name === 'se') {
+                canvas.style.cursor = 'nwse-resize';
+              } else {
+                canvas.style.cursor = 'nesw-resize';
+              }
+            } else if (isOnRotateHandle(x, y, selectedElement)) {
+              canvas.style.cursor = 'crosshair';
+            } else if (isPointInElement(x, y, selectedElement)) {
+              canvas.style.cursor = 'move';
+            } else {
+              canvas.style.cursor = 'default';
+            }
+          } else {
+            const hovered = getElementAt(x, y);
+            canvas.style.cursor = hovered ? 'move' : 'default';
+          }
+        }
+      };
+
+      canvas.onmouseup = () => {
+        isDragging = false;
+        isResizing = false;
+        isRotating = false;
+        resizeHandle = null;
+      };
+
+      canvas.ondblclick = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
+        const y = (e.clientY - rect.top) * (CANVAS_HEIGHT / rect.height);
+        const clicked = getElementAt(x, y);
+        if (clicked && clicked.type === 'text') {
+          const newText = prompt('编辑:', clicked.content);
+          if (newText !== null) {
+            clicked.content = newText;
+            ctx.font = `${clicked.fontWeight} ${clicked.fontSize}px ${clicked.fontFamily}`;
+            clicked.width = ctx.measureText(newText).width;
+            render();
+            updatePropertiesPanel();
+          }
+        }
+      };
+    }
+
+    function getElementAt(x, y) { for (let i = elements.length - 1; i >= 0; i--) if (isPointInElement(x, y, elements[i])) return elements[i]; return null; }
+    function isPointInElement(x, y, el) { return x >= el.x - 5 && x <= el.x + el.width + 5 && y >= el.y - 5 && y <= el.y + el.height + 5; }
+
+    // 返回句柄对象，包含名称
+    function getResizeHandle(x, y, el) {
+      const handles = [
+        { name: 'nw', x: el.x - 5, y: el.y - 5 },
+        { name: 'ne', x: el.x + el.width + 5, y: el.y - 5 },
+        { name: 'sw', x: el.x - 5, y: el.y + el.height + 5 },
+        { name: 'se', x: el.x + el.width + 5, y: el.y + el.height + 5 }
+      ];
+      for (let h of handles) {
+        if (Math.sqrt((x - h.x) ** 2 + (y - h.y) ** 2) < 10) return h;
+      }
+      return null;
+    }
+
+    function isOnRotateHandle(x, y, el) { return Math.sqrt((x - (el.x + el.width / 2)) ** 2 + (y - (el.y - 35)) ** 2) < 12; }
+
+    function resizeElement(x, y) {
+      if (!resizeHandle || !selectedElement) return;
+      const minSize = 20;
+      if (resizeHandle.name === 'se') { selectedElement.width = Math.max(minSize, x - selectedElement.x); selectedElement.height = Math.max(minSize, y - selectedElement.y); }
+      else if (resizeHandle.name === 'sw') { const nw = selectedElement.x + selectedElement.width - x; if (nw > minSize) { selectedElement.x = x; selectedElement.width = nw; } selectedElement.height = Math.max(minSize, y - selectedElement.y); }
+      else if (resizeHandle.name === 'ne') { selectedElement.width = Math.max(minSize, x - selectedElement.x); const nh = selectedElement.y + selectedElement.height - y; if (nh > minSize) { selectedElement.y = y; selectedElement.height = nh; } }
+      else if (resizeHandle.name === 'nw') { const nw = selectedElement.x + selectedElement.width - x; const nh = selectedElement.y + selectedElement.height - y; if (nw > minSize) { selectedElement.x = x; selectedElement.width = nw; } if (nh > minSize) { selectedElement.y = y; selectedElement.height = nh; } }
+      if (selectedElement.type === 'text') selectedElement.fontSize = Math.max(12, Math.min(120, selectedElement.height * 0.8));
+    }
+
+    function updatePropertiesPanel() {
+      const panel = document.getElementById('propertiesPanel');
+      if (!selectedElement) { panel.innerHTML = '<div class="no-selection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><p>选择画布上的元素<br>或添加新元素开始编辑</p></div>'; return; }
+
+      let html = `<div class="property-section"><div class="toolbar-title">图层</div><div class="layer-list">${elements.map(el => `<div class="layer-item ${el.id === selectedElement.id ? 'selected' : ''}" onclick="selectElement(${el.id})"><div class="layer-icon">${el.type === 'text' ? 'T' : el.type === 'image' ? '🖼' : '◆'}</div><div class="layer-name">${el.type === 'text' ? (el.content || '').substring(0, 8) : el.type === 'image' ? '图片' : el.shape}</div><div class="layer-actions"><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, -1)">↑</button><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, 1)">↓</button><button class="layer-action-btn" onclick="event.stopPropagation(); deleteElement(${el.id})">🗑</button></div></div>`).join('')}</div></div>`;
+
+      if (selectedElement.type === 'text') {
+        const currentFont = fonts.find(f => f.value === selectedElement.fontFamily) || fonts[0];
+
+        html += `<div class="property-section fade-in"><div class="toolbar-title">文字内容</div><input type="text" class="property-input" value="${selectedElement.content || ''}" onchange="updateProperty('content', this.value)"></div>`;
+
+        html += `<div class="property-section">
+                    <div class="property-label">字体</div>
+                    <div class="font-select-container">
+                        <div class="font-select-header" onclick="toggleFontDropdown(this)">
+                            <span style="font-family: '${currentFont.value}'">${currentFont.name}</span>
+                            <span class="font-select-arrow">▼</span>
+                        </div>
+                        <div class="font-select-options">
+                            ${fonts.map(f => `
+                                <div class="font-select-option ${selectedElement.fontFamily === f.value ? 'selected' : ''}" 
+                                     style="font-family: '${f.value}'" 
+                                     onclick="event.stopPropagation(); selectFontOption('${f.value}', '${f.name}')">
+                                    ${f.name}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>`;
+
+        html += `<div class="property-section"><div class="property-label">字号</div><div class="slider-container"><input type="range" class="slider" min="12" max="120" value="${selectedElement.fontSize || 24}" oninput="updateProperty('fontSize', parseInt(this.value))"><span class="slider-value">${selectedElement.fontSize || 24}px</span></div></div><div class="property-section"><div class="property-label">字重</div><select class="property-input" style="padding:8px 10px" onchange="updateProperty('fontWeight', this.value)"><option value="300" ${selectedElement.fontWeight === '300' ? 'selected' : ''}>细体</option><option value="400" ${selectedElement.fontWeight === '400' ? 'selected' : ''}>常规</option><option value="500" ${selectedElement.fontWeight === '500' ? 'selected' : ''}>中等</option><option value="700" ${selectedElement.fontWeight === '700' ? 'selected' : ''}>粗体</option><option value="900" ${selectedElement.fontWeight === '900' ? 'selected' : ''}>黑体</option></select></div>`;
+      }
+      html += `<div class="property-section"><div class="property-label">颜色</div><div class="color-picker-wrapper">${colorPresets.map(c => `<div class="color-swatch ${selectedElement.color === c ? 'active' : ''}" style="background:${c}; ${c === '#FFFFFF' ? 'border:1px solid #ddd' : ''}" onclick="updateProperty('color', '${c}')"></div>`).join('')}<input type="color" class="color-swatch" style="padding:0;border:none;cursor:pointer;" value="${selectedElement.color || '#1A1A2E'}" onchange="updateProperty('color', this.value)"></div></div>`;
+      if (selectedElement.type === 'shape' && selectedElement.shape === 'rect') html += `<div class="property-section"><div class="property-label">圆角</div><div class="slider-container"><input type="range" class="slider" min="0" max="50" value="${selectedElement.radius || 0}" oninput="updateProperty('radius', parseInt(this.value))"><span class="slider-value">${selectedElement.radius || 0}px</span></div></div>`;
+      if (selectedElement.type === 'text' || selectedElement.type === 'shape') html += `<div class="property-section"><div class="property-label">描边宽度</div><div class="slider-container"><input type="range" class="slider" min="0" max="10" value="${selectedElement.strokeWidth || 0}" oninput="updateProperty('strokeWidth', parseInt(this.value))"><span class="slider-value">${selectedElement.strokeWidth || 0}px</span></div></div>${(selectedElement.strokeWidth || 0) > 0 ? `<div class="property-section"><div class="property-label">描边颜色</div><div class="color-picker-wrapper">${['#FFFFFF', '#000000', '#FF6B6B', '#FFC107'].map(c => `<div class="color-swatch ${selectedElement.strokeColor === c ? 'active' : ''}" style="background:${c}; ${c === '#FFFFFF' ? 'border:1px solid #ddd' : ''}" onclick="updateProperty('strokeColor', '${c}')"></div>`).join('')}</div></div>` : ''}`;
+      html += `<div class="property-section"><div class="property-label">透明度</div><div class="slider-container"><input type="range" class="slider" min="0" max="100" value="${Math.round((selectedElement.opacity || 1) * 100)}" oninput="updateProperty('opacity', parseInt(this.value) / 100)"><span class="slider-value">${Math.round((selectedElement.opacity || 1) * 100)}%</span></div></div><div class="property-section"><div class="property-label">旋转角度</div><div class="slider-container"><input type="range" class="slider" min="-180" max="180" value="${Math.round((selectedElement.rotation || 0) * 180 / Math.PI)}" oninput="updateProperty('rotation', parseInt(this.value) * Math.PI / 180)"><span class="slider-value">${Math.round((selectedElement.rotation || 0) * 180 / Math.PI)}度</span></div></div><div class="property-section"><div class="property-label">位置</div><div class="property-row"><input type="number" class="property-input" placeholder="X" value="${Math.round(selectedElement.x)}" onchange="updateProperty('x', parseInt(this.value) || 0)"><input type="number" class="property-input" placeholder="Y" value="${Math.round(selectedElement.y)}" onchange="updateProperty('y', parseInt(this.value) || 0)"></div></div><div class="property-section"><button class="btn btn-outline" style="width:100%;color:#E53935;border-color:#E53935;" onclick="deleteSelected()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>删除元素</button></div>`;
+      panel.innerHTML = html;
+    }
+
+    function updateProperty(prop, value) { if (!selectedElement) return; selectedElement[prop] = value; if (selectedElement.type === 'text' && ['content', 'fontSize', 'fontFamily', 'fontWeight'].includes(prop)) { ctx.font = `${selectedElement.fontWeight} ${selectedElement.fontSize}px ${selectedElement.fontFamily}`; selectedElement.width = ctx.measureText(selectedElement.content || '').width; selectedElement.height = selectedElement.fontSize; } render(); updatePropertiesPanel(); }
+    function selectElement(id) { selectedElement = elements.find(e => e.id === id) || null; render(); updatePropertiesPanel(); }
+    function deleteElement(id) { elements = elements.filter(e => e.id !== id); if (selectedElement && selectedElement.id === id) selectedElement = null; render(); updatePropertiesPanel(); }
+    function moveLayer(id, dir) { const i = elements.findIndex(e => e.id === id); if (i === -1) return; const n = i + dir; if (n < 0 || n >= elements.length) return;[elements[i], elements[n]] = [elements[n], elements[i]]; render(); updatePropertiesPanel(); }
+    function exportImage() { const t = selectedElement; selectedElement = null; render(); const a = document.createElement('a'); a.download = `红书图文_${Date.now()}.png`; a.href = canvas.toDataURL('image/png'); a.click(); selectedElement = t; render(); }
+
+    window.onload = init;
+    document.onkeydown = e => { if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.tagName !== 'INPUT') deleteSelected(); if (e.key === 'Escape') { selectedElement = null; render(); updatePropertiesPanel(); } };
+  </script>
+</body>
+
+</html>
