@@ -339,6 +339,22 @@
       color: var(--text-muted);
     }
 
+    .inline-editor {
+      position: absolute;
+      z-index: 10;
+      margin: 0;
+      border: none;
+      outline: none;
+      resize: none;
+      overflow: hidden;
+      background: transparent;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      box-sizing: border-box;
+      line-height: 1.35;
+    }
+
     .property-row {
       display: flex;
       gap: 8px;
@@ -868,9 +884,11 @@
     let isDragging = false, isResizing = false, isRotating = false;
     let dragOffset = { x: 0, y: 0 }, resizeHandle = null, initialAngle = 0, initialMouseAngle = 0;
     let hitTolerance = 10;
+    let editingElement = null, inlineEditor = null;
 
     // 按可用区域等比缩放画布显示尺寸，内部坐标始终是 540x720
     function fitCanvas() {
+      if (editingElement) finishInlineEdit(true);
       if (!canvas) return;
       const area = document.querySelector('.canvas-area');
       if (!area) return;
@@ -993,6 +1011,7 @@
     }
 
     function drawElement(ctx, el) {
+      if (el === editingElement) return;
       ctx.save();
       ctx.translate(el.x + el.width / 2, el.y + el.height / 2);
       ctx.rotate(el.rotation || 0);
@@ -1220,6 +1239,74 @@
 
     function deleteSelected() { if (selectedElement) { elements = elements.filter(e => e.id !== selectedElement.id); selectedElement = null; render(); updatePropertiesPanel(); } }
 
+    // 文字原处编辑：在画布对应位置叠加 textarea，与元素样式保持一致
+    function startInlineEdit(el) {
+      if (!el || el.type !== 'text') return;
+      finishInlineEdit(true);
+      editingElement = el;
+      const scale = parseFloat(canvas.style.width) / CANVAS_WIDTH || 1;
+      const editor = document.createElement('textarea');
+      editor.className = 'inline-editor';
+      editor.value = el.content || '';
+      editor.style.left = (el.x * scale) + 'px';
+      editor.style.top = (el.y * scale) + 'px';
+      editor.style.width = (el.width * scale) + 'px';
+      editor.style.font = `${el.fontWeight || '700'} ${Math.max(12, el.fontSize || 24) * scale}px ${el.fontFamily || 'Noto Sans SC'}`;
+      editor.style.color = el.color || '#1A1A2E';
+      editor.style.lineHeight = '1.35';
+      if (el.strokeWidth > 0) editor.style.webkitTextStroke = `${el.strokeWidth * scale}px ${el.strokeColor || '#FFF'}`;
+      if (el.bgColor && el.bgColor !== 'transparent') {
+        const padding = el.padding || 10;
+        editor.style.left = ((el.x - padding) * scale) + 'px';
+        editor.style.top = ((el.y - padding) * scale) + 'px';
+        editor.style.width = ((el.width + padding * 2) * scale) + 'px';
+        editor.style.backgroundColor = el.bgColor;
+        editor.style.borderRadius = (el.bgRadius || 0) * scale + 'px';
+        editor.style.padding = (padding * scale) + 'px';
+      }
+      if (el.rotation) {
+        editor.style.transformOrigin = `${el.width * scale / 2}px ${el.height * scale / 2}px`;
+        editor.style.transform = `rotate(${el.rotation}rad)`;
+      }
+      editor.addEventListener('input', syncEditorSize);
+      editor.addEventListener('blur', () => finishInlineEdit(true));
+      editor.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); finishInlineEdit(false); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishInlineEdit(true); }
+      });
+      canvas.parentElement.appendChild(editor);
+      inlineEditor = editor;
+      syncEditorSize();
+      render();
+      editor.focus();
+      editor.select();
+    }
+
+    function syncEditorSize() {
+      if (!inlineEditor || !editingElement) return;
+      const scale = parseFloat(canvas.style.width) / CANVAS_WIDTH || 1;
+      inlineEditor.style.height = 'auto';
+      inlineEditor.style.height = Math.max(editingElement.height * scale, inlineEditor.scrollHeight) + 'px';
+    }
+
+    function finishInlineEdit(commit) {
+      if (!inlineEditor) return;
+      const el = editingElement;
+      const value = inlineEditor.value;
+      const editor = inlineEditor;
+      inlineEditor = null;
+      editingElement = null;
+      editor.remove();
+      if (commit && el) {
+        el.content = value;
+        ctx.font = buildFont(el);
+        updateTextLayout(el);
+        updatePropertiesPanel();
+      }
+      render();
+    }
+
     // 重写 Canvas 事件处理，确保逻辑清晰
     function setupCanvasEvents() {
       canvas.onmousedown = (e) => {
@@ -1306,15 +1393,7 @@
         const x = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
         const y = (e.clientY - rect.top) * (CANVAS_HEIGHT / rect.height);
         const clicked = getElementAt(x, y);
-        if (clicked && clicked.type === 'text') {
-          const newText = prompt('编辑:', clicked.content);
-          if (newText !== null) {
-            clicked.content = newText;
-            updateTextLayout(clicked);
-            render();
-            updatePropertiesPanel();
-          }
-        }
+        if (clicked && clicked.type === 'text') startInlineEdit(clicked);
       };
     }
 
@@ -1428,7 +1507,12 @@
     function exportImage() { const t = selectedElement; selectedElement = null; render(); const a = document.createElement('a'); a.download = `红书图文_${Date.now()}.png`; a.href = canvas.toDataURL('image/png'); a.click(); selectedElement = t; render(); }
 
     window.onload = init;
-    document.onkeydown = e => { if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.tagName !== 'INPUT') deleteSelected(); if (e.key === 'Escape') { selectedElement = null; render(); updatePropertiesPanel(); } };
+    document.onkeydown = e => {
+      if (editingElement) return;
+      const tag = document.activeElement.tagName;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && tag !== 'INPUT' && tag !== 'TEXTAREA') deleteSelected();
+      if (e.key === 'Escape') { selectedElement = null; render(); updatePropertiesPanel(); }
+    };
   </script>
 </body>
 
