@@ -266,6 +266,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      min-width: 0;
+      min-height: 0;
       padding: 30px;
       background: linear-gradient(45deg, #E8E8E8 25%, transparent 25%), linear-gradient(-45deg, #E8E8E8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E8E8E8 75%), linear-gradient(-45deg, transparent 75%, #E8E8E8 75%);
       background-size: 20px 20px;
@@ -275,6 +277,8 @@
 
     .canvas-container {
       position: relative;
+      max-width: 100%;
+      max-height: 100%;
       box-shadow: var(--shadow-lg);
       border-radius: 8px;
       overflow: hidden;
@@ -282,6 +286,8 @@
 
     #mainCanvas {
       display: block;
+      max-width: 100%;
+      max-height: 100%;
       cursor: default;
     }
 
@@ -319,6 +325,18 @@
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+    }
+
+    .textarea-input {
+      min-height: 72px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .property-hint {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
     }
 
     .property-row {
@@ -593,6 +611,111 @@
     .clear-btn:hover {
       background: #FFEBEE;
     }
+
+    /* 中等宽度：收窄两侧面板，给画布更多空间 */
+    @media (max-width: 1180px) {
+      .toolbar {
+        width: 220px;
+        padding: 12px;
+      }
+
+      .properties {
+        width: 240px;
+        padding: 12px;
+      }
+
+      .canvas-area {
+        padding: 20px;
+      }
+    }
+
+    /* 窄屏：三栏改为上下结构，工具栏横向滚动 */
+    @media (max-width: 900px) {
+      body {
+        overflow: auto;
+      }
+
+      .header {
+        height: auto;
+        min-height: 56px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+
+      .header-actions {
+        gap: 8px;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+
+      .main {
+        height: auto;
+        flex-direction: column;
+      }
+
+      .toolbar {
+        width: 100%;
+        flex: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        overflow-x: hidden;
+        overflow-y: visible;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .toolbar-section {
+        flex: none;
+        width: 100%;
+      }
+
+      .canvas-area {
+        flex: none;
+        height: 58vh;
+        min-height: 320px;
+        padding: 16px;
+      }
+
+      .properties {
+        width: 100%;
+        flex: none;
+        max-height: 42vh;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+    }
+
+    /* 手机：进一步压缩控件尺寸 */
+    @media (max-width: 520px) {
+      .logo-text {
+        display: none;
+      }
+
+      .btn {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+
+      .header-actions {
+        flex-direction: column;
+        align-items: stretch;
+        overflow-x: visible;
+      }
+
+      .header-actions .btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .canvas-area {
+        height: 50vh;
+        min-height: 260px;
+        padding: 10px;
+      }
+    }
   </style>
 </head>
 
@@ -744,6 +867,22 @@
     let background = { type: 'solid', color: '#FFFFFF' };
     let isDragging = false, isResizing = false, isRotating = false;
     let dragOffset = { x: 0, y: 0 }, resizeHandle = null, initialAngle = 0, initialMouseAngle = 0;
+    let hitTolerance = 10;
+
+    // 按可用区域等比缩放画布显示尺寸，内部坐标始终是 540x720
+    function fitCanvas() {
+      if (!canvas) return;
+      const area = document.querySelector('.canvas-area');
+      if (!area) return;
+      const style = getComputedStyle(area);
+      const availW = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const availH = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      if (availW <= 0 || availH <= 0) return;
+      const scale = Math.min(1, availW / CANVAS_WIDTH, availH / CANVAS_HEIGHT);
+      canvas.style.width = Math.floor(CANVAS_WIDTH * scale) + 'px';
+      canvas.style.height = Math.floor(CANVAS_HEIGHT * scale) + 'px';
+      hitTolerance = Math.max(10, Math.min(24, 10 / scale));
+    }
 
     // 字体下拉菜单相关函数
     function toggleFontDropdown(headerEl) {
@@ -795,6 +934,9 @@
       setupCanvasEvents();
       setupFileInputs();
       applyTemplate(0, false);
+      fitCanvas();
+      if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe(document.querySelector('.canvas-area'));
+      else window.addEventListener('resize', fitCanvas);
     }
 
     function renderTemplateGrid() {
@@ -864,18 +1006,75 @@
       ctx.restore();
     }
 
+    const LINE_HEIGHT_RATIO = 1.35;
+
+    function buildFont(el) {
+      return `${el.fontWeight || '700'} ${Math.max(12, el.fontSize || 24)}px ${el.fontFamily || 'Noto Sans SC'}`;
+    }
+
+    // 按区域宽度换行：中文逐字断行，英文优先在空格处断词，兼容手动换行符
+    function wrapText(ctx, text, maxWidth) {
+      const limit = Math.max(20, maxWidth);
+      const lines = [];
+      String(text || '').split('\n').forEach(paragraph => {
+        if (paragraph === '') { lines.push(''); return; }
+        let line = '';
+        for (const ch of Array.from(paragraph)) {
+          if (ctx.measureText(ch).width > limit) {
+            if (line) { lines.push(line); line = ''; }
+            lines.push(ch);
+            continue;
+          }
+          const candidate = line + ch;
+          if (line && ctx.measureText(candidate).width > limit) {
+            if (!/\s/.test(ch) && /\s/.test(line)) {
+              const match = line.match(/^(.*\S)\s+(\S+)$/);
+              if (match && ctx.measureText(match[2] + ch).width <= limit) {
+                lines.push(match[1]);
+                line = match[2] + ch;
+                continue;
+              }
+            }
+            lines.push(line.replace(/\s+$/, ''));
+            line = /^\s/.test(ch) ? '' : ch;
+          } else {
+            line = candidate;
+          }
+        }
+        lines.push(line);
+      });
+      return lines;
+    }
+
+    function updateTextLayout(el) {
+      if (!ctx || !el || el.type !== 'text') return;
+      ctx.font = buildFont(el);
+      const lines = wrapText(ctx, el.content || '', el.width);
+      el.height = Math.max(12, el.fontSize || 24) * LINE_HEIGHT_RATIO * lines.length;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function drawText(ctx, el) {
+      ctx.font = buildFont(el);
+      const lines = wrapText(ctx, el.content || '', el.width);
+      const lineHeight = Math.max(12, el.fontSize || 24) * LINE_HEIGHT_RATIO;
       if (el.bgColor && el.bgColor !== 'transparent') {
         ctx.fillStyle = el.bgColor;
         const p = el.padding || 10;
-        if (el.bgRadius) roundRect(ctx, el.x - p, el.y - p, el.width + p * 2, el.height + p * 2, el.bgRadius);
-        else ctx.fillRect(el.x - p, el.y - p, el.width + p * 2, el.height + p * 2);
+        const textWidth = Math.min(el.width, Math.max(20, ...lines.map(line => ctx.measureText(line).width)));
+        if (el.bgRadius) roundRect(ctx, el.x - p, el.y - p, textWidth + p * 2, lines.length * lineHeight + p * 2, el.bgRadius);
+        else ctx.fillRect(el.x - p, el.y - p, textWidth + p * 2, lines.length * lineHeight + p * 2);
       }
-      ctx.font = `${el.fontWeight || '700'} ${Math.max(12, el.fontSize)}px ${el.fontFamily || 'Noto Sans SC'}`;
       ctx.fillStyle = el.color || '#1A1A2E';
       ctx.textBaseline = 'top';
-      if (el.strokeWidth > 0) { ctx.strokeStyle = el.strokeColor || '#FFF'; ctx.lineWidth = el.strokeWidth * 2; ctx.strokeText(el.content || '', el.x, el.y); }
-      ctx.fillText(el.content || '', el.x, el.y);
+      lines.forEach((line, i) => {
+        const lineY = el.y + i * lineHeight;
+        if (el.strokeWidth > 0) { ctx.strokeStyle = el.strokeColor || '#FFF'; ctx.lineWidth = el.strokeWidth * 2; ctx.strokeText(line, el.x, lineY); }
+        ctx.fillText(line, el.x, lineY);
+      });
     }
 
     function drawShape(ctx, el) {
@@ -980,8 +1179,8 @@
 
     function addText(type) {
       const isDark = background.type === 'gradient' && background.colors && background.colors[0] === '#1A1A2E';
-      const el = { id: Date.now(), type: 'text', content: type === 'title' ? '点击编辑标题' : '点击编辑正文', x: 50, y: type === 'title' ? 80 : 200, fontSize: type === 'title' ? 48 : 24, fontFamily: 'Noto Sans SC', fontWeight: type === 'title' ? '900' : '400', color: isDark ? '#FFF' : '#1A1A2E', width: 100, height: 40, opacity: 1, rotation: 0, strokeWidth: 0, strokeColor: '#FFF' };
-      ctx.font = `${el.fontWeight} ${el.fontSize}px ${el.fontFamily}`; el.width = ctx.measureText(el.content).width; el.height = el.fontSize;
+      const el = { id: Date.now(), type: 'text', content: type === 'title' ? '点击编辑标题' : '点击编辑正文', x: 50, y: type === 'title' ? 80 : 200, fontSize: type === 'title' ? 48 : 24, fontFamily: 'Noto Sans SC', fontWeight: type === 'title' ? '900' : '400', color: isDark ? '#FFF' : '#1A1A2E', width: 420, height: 40, opacity: 1, rotation: 0, strokeWidth: 0, strokeColor: '#FFF' };
+      updateTextLayout(el);
       elements.push(el); selectedElement = el; render(); updatePropertiesPanel();
     }
 
@@ -994,7 +1193,9 @@
       let el;
       if (sticker.type === 'text') {
         el = { id: Date.now(), type: 'text', content: sticker.content, x: CANVAS_WIDTH / 2 - 40, y: CANVAS_HEIGHT / 2, fontSize: sticker.style === 'badge' ? 20 : 28, fontFamily: 'Noto Sans SC', fontWeight: '700', color: '#FFFFFF', bgColor: sticker.style === 'badge' ? '#FF6B6B' : 'transparent', bgRadius: sticker.style === 'badge' ? 6 : 0, padding: sticker.style === 'badge' ? 10 : 0, width: 80, height: 40, opacity: 1, rotation: 0, strokeWidth: sticker.style === 'badge' ? 0 : 2, strokeColor: '#333' };
-        ctx.font = `${el.fontWeight} ${el.fontSize}px ${el.fontFamily}`; el.width = ctx.measureText(el.content).width; el.height = el.fontSize;
+        ctx.font = buildFont(el);
+        el.width = Math.max(40, Math.ceil(ctx.measureText(el.content).width) + (el.padding || 0) * 2);
+        updateTextLayout(el);
       } else {
         el = { id: Date.now(), type: 'shape', shape: sticker.shape, x: CANVAS_WIDTH / 2 - 25, y: CANVAS_HEIGHT / 2 - 25, width: 50, height: 50, color: '#FFFFFF', strokeWidth: 2, strokeColor: '#333333', opacity: 1, rotation: 0 };
       }
@@ -1109,8 +1310,7 @@
           const newText = prompt('编辑:', clicked.content);
           if (newText !== null) {
             clicked.content = newText;
-            ctx.font = `${clicked.fontWeight} ${clicked.fontSize}px ${clicked.fontFamily}`;
-            clicked.width = ctx.measureText(newText).width;
+            updateTextLayout(clicked);
             render();
             updatePropertiesPanel();
           }
@@ -1119,7 +1319,7 @@
     }
 
     function getElementAt(x, y) { for (let i = elements.length - 1; i >= 0; i--) if (isPointInElement(x, y, elements[i])) return elements[i]; return null; }
-    function isPointInElement(x, y, el) { return x >= el.x - 5 && x <= el.x + el.width + 5 && y >= el.y - 5 && y <= el.y + el.height + 5; }
+    function isPointInElement(x, y, el) { const t = hitTolerance / 2; return x >= el.x - t && x <= el.x + el.width + t && y >= el.y - t && y <= el.y + el.height + t; }
 
     // 返回句柄对象，包含名称
     function getResizeHandle(x, y, el) {
@@ -1130,33 +1330,59 @@
         { name: 'se', x: el.x + el.width + 5, y: el.y + el.height + 5 }
       ];
       for (let h of handles) {
-        if (Math.sqrt((x - h.x) ** 2 + (y - h.y) ** 2) < 10) return h;
+        if (Math.sqrt((x - h.x) ** 2 + (y - h.y) ** 2) < hitTolerance) return h;
       }
       return null;
     }
 
-    function isOnRotateHandle(x, y, el) { return Math.sqrt((x - (el.x + el.width / 2)) ** 2 + (y - (el.y - 35)) ** 2) < 12; }
+    function isOnRotateHandle(x, y, el) { return Math.sqrt((x - (el.x + el.width / 2)) ** 2 + (y - (el.y - 35)) ** 2) < hitTolerance + 2; }
 
     function resizeElement(x, y) {
       if (!resizeHandle || !selectedElement) return;
+      const el = selectedElement;
       const minSize = 20;
-      if (resizeHandle.name === 'se') { selectedElement.width = Math.max(minSize, x - selectedElement.x); selectedElement.height = Math.max(minSize, y - selectedElement.y); }
-      else if (resizeHandle.name === 'sw') { const nw = selectedElement.x + selectedElement.width - x; if (nw > minSize) { selectedElement.x = x; selectedElement.width = nw; } selectedElement.height = Math.max(minSize, y - selectedElement.y); }
-      else if (resizeHandle.name === 'ne') { selectedElement.width = Math.max(minSize, x - selectedElement.x); const nh = selectedElement.y + selectedElement.height - y; if (nh > minSize) { selectedElement.y = y; selectedElement.height = nh; } }
-      else if (resizeHandle.name === 'nw') { const nw = selectedElement.x + selectedElement.width - x; const nh = selectedElement.y + selectedElement.height - y; if (nw > minSize) { selectedElement.x = x; selectedElement.width = nw; } if (nh > minSize) { selectedElement.y = y; selectedElement.height = nh; } }
-      if (selectedElement.type === 'text') selectedElement.fontSize = Math.max(12, Math.min(120, selectedElement.height * 0.8));
+      const oldW = Math.max(1, el.width), oldH = Math.max(1, el.height);
+      const right = el.x + el.width, bottom = el.y + el.height;
+      let nx = el.x, ny = el.y, nw = el.width, nh = el.height;
+
+      if (resizeHandle.name === 'se') {
+        nw = Math.max(minSize, x - el.x);
+        nh = Math.max(minSize, y - el.y);
+      } else if (resizeHandle.name === 'sw') {
+        nx = Math.min(x, right - minSize); nw = right - nx;
+        nh = Math.max(minSize, y - el.y);
+      } else if (resizeHandle.name === 'ne') {
+        nw = Math.max(minSize, x - el.x);
+        ny = Math.min(y, bottom - minSize); nh = bottom - ny;
+      } else if (resizeHandle.name === 'nw') {
+        nx = Math.min(x, right - minSize); nw = right - nx;
+        ny = Math.min(y, bottom - minSize); nh = bottom - ny;
+      }
+
+      el.x = nx;
+      el.y = ny;
+      if (el.type === 'text') {
+        // 横向调整换行区域，纵向/对角拖动等比缩放字号，高度由实际行数决定
+        const scaleX = nw / oldW, scaleY = nh / oldH;
+        el.fontSize = Math.max(12, Math.min(120, Math.round(el.fontSize * (scaleX + scaleY) / 2)));
+        el.width = Math.max(minSize, Math.round(oldW * scaleX));
+        updateTextLayout(el);
+      } else {
+        el.width = nw;
+        el.height = nh;
+      }
     }
 
     function updatePropertiesPanel() {
       const panel = document.getElementById('propertiesPanel');
       if (!selectedElement) { panel.innerHTML = '<div class="no-selection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><p>选择画布上的元素<br>或添加新元素开始编辑</p></div>'; return; }
 
-      let html = `<div class="property-section"><div class="toolbar-title">图层</div><div class="layer-list">${elements.map(el => `<div class="layer-item ${el.id === selectedElement.id ? 'selected' : ''}" onclick="selectElement(${el.id})"><div class="layer-icon">${el.type === 'text' ? 'T' : el.type === 'image' ? '🖼' : '◆'}</div><div class="layer-name">${el.type === 'text' ? (el.content || '').substring(0, 8) : el.type === 'image' ? '图片' : el.shape}</div><div class="layer-actions"><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, -1)">↑</button><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, 1)">↓</button><button class="layer-action-btn" onclick="event.stopPropagation(); deleteElement(${el.id})">🗑</button></div></div>`).join('')}</div></div>`;
+      let html = `<div class="property-section"><div class="toolbar-title">图层</div><div class="layer-list">${elements.map(el => `<div class="layer-item ${el.id === selectedElement.id ? 'selected' : ''}" onclick="selectElement(${el.id})"><div class="layer-icon">${el.type === 'text' ? 'T' : el.type === 'image' ? '🖼' : '◆'}</div><div class="layer-name">${el.type === 'text' ? escapeHtml((el.content || '').substring(0, 8)) : el.type === 'image' ? '图片' : el.shape}</div><div class="layer-actions"><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, -1)">↑</button><button class="layer-action-btn" onclick="event.stopPropagation(); moveLayer(${el.id}, 1)">↓</button><button class="layer-action-btn" onclick="event.stopPropagation(); deleteElement(${el.id})">🗑</button></div></div>`).join('')}</div></div>`;
 
       if (selectedElement.type === 'text') {
         const currentFont = fonts.find(f => f.value === selectedElement.fontFamily) || fonts[0];
 
-        html += `<div class="property-section fade-in"><div class="toolbar-title">文字内容</div><input type="text" class="property-input" value="${selectedElement.content || ''}" onchange="updateProperty('content', this.value)"></div>`;
+        html += `<div class="property-section fade-in"><div class="toolbar-title">文字内容</div><textarea class="property-input textarea-input" rows="3" onchange="updateProperty('content', this.value)">${escapeHtml(selectedElement.content)}</textarea><div class="property-hint">超出文本框宽度时自动换行；拖拽元素左右边缘可调整宽度</div></div>`;
 
         html += `<div class="property-section">
                     <div class="property-label">字体</div>
@@ -1177,7 +1403,7 @@
                     </div>
                 </div>`;
 
-        html += `<div class="property-section"><div class="property-label">字号</div><div class="slider-container"><input type="range" class="slider" min="12" max="120" value="${selectedElement.fontSize || 24}" oninput="updateProperty('fontSize', parseInt(this.value))"><span class="slider-value">${selectedElement.fontSize || 24}px</span></div></div><div class="property-section"><div class="property-label">字重</div><select class="property-input" style="padding:8px 10px" onchange="updateProperty('fontWeight', this.value)"><option value="300" ${selectedElement.fontWeight === '300' ? 'selected' : ''}>细体</option><option value="400" ${selectedElement.fontWeight === '400' ? 'selected' : ''}>常规</option><option value="500" ${selectedElement.fontWeight === '500' ? 'selected' : ''}>中等</option><option value="700" ${selectedElement.fontWeight === '700' ? 'selected' : ''}>粗体</option><option value="900" ${selectedElement.fontWeight === '900' ? 'selected' : ''}>黑体</option></select></div>`;
+        html += `<div class="property-section"><div class="property-label">字号</div><div class="slider-container"><input type="range" class="slider" min="12" max="120" value="${selectedElement.fontSize || 24}" oninput="updateProperty('fontSize', parseInt(this.value), true); this.nextElementSibling.textContent = this.value + 'px'"><span class="slider-value">${selectedElement.fontSize || 24}px</span></div></div><div class="property-section"><div class="property-label">字重</div><select class="property-input" style="padding:8px 10px" onchange="updateProperty('fontWeight', this.value)"><option value="300" ${selectedElement.fontWeight === '300' ? 'selected' : ''}>细体</option><option value="400" ${selectedElement.fontWeight === '400' ? 'selected' : ''}>常规</option><option value="500" ${selectedElement.fontWeight === '500' ? 'selected' : ''}>中等</option><option value="700" ${selectedElement.fontWeight === '700' ? 'selected' : ''}>粗体</option><option value="900" ${selectedElement.fontWeight === '900' ? 'selected' : ''}>黑体</option></select></div>`;
       }
       html += `<div class="property-section"><div class="property-label">颜色</div><div class="color-picker-wrapper">${colorPresets.map(c => `<div class="color-swatch ${selectedElement.color === c ? 'active' : ''}" style="background:${c}; ${c === '#FFFFFF' ? 'border:1px solid #ddd' : ''}" onclick="updateProperty('color', '${c}')"></div>`).join('')}<input type="color" class="color-swatch" style="padding:0;border:none;cursor:pointer;" value="${selectedElement.color || '#1A1A2E'}" onchange="updateProperty('color', this.value)"></div></div>`;
       if (selectedElement.type === 'shape' && selectedElement.shape === 'rect') html += `<div class="property-section"><div class="property-label">圆角</div><div class="slider-container"><input type="range" class="slider" min="0" max="50" value="${selectedElement.radius || 0}" oninput="updateProperty('radius', parseInt(this.value))"><span class="slider-value">${selectedElement.radius || 0}px</span></div></div>`;
@@ -1186,7 +1412,16 @@
       panel.innerHTML = html;
     }
 
-    function updateProperty(prop, value) { if (!selectedElement) return; selectedElement[prop] = value; if (selectedElement.type === 'text' && ['content', 'fontSize', 'fontFamily', 'fontWeight'].includes(prop)) { ctx.font = `${selectedElement.fontWeight} ${selectedElement.fontSize}px ${selectedElement.fontFamily}`; selectedElement.width = ctx.measureText(selectedElement.content || '').width; selectedElement.height = selectedElement.fontSize; } render(); updatePropertiesPanel(); }
+    function updateProperty(prop, value, keepPanel) {
+      if (!selectedElement) return;
+      selectedElement[prop] = value;
+      if (selectedElement.type === 'text' && ['content', 'fontSize', 'fontFamily', 'fontWeight'].includes(prop)) {
+        ctx.font = buildFont(selectedElement);
+        updateTextLayout(selectedElement);
+      }
+      render();
+      if (!keepPanel) updatePropertiesPanel();
+    }
     function selectElement(id) { selectedElement = elements.find(e => e.id === id) || null; render(); updatePropertiesPanel(); }
     function deleteElement(id) { elements = elements.filter(e => e.id !== id); if (selectedElement && selectedElement.id === id) selectedElement = null; render(); updatePropertiesPanel(); }
     function moveLayer(id, dir) { const i = elements.findIndex(e => e.id === id); if (i === -1) return; const n = i + dir; if (n < 0 || n >= elements.length) return;[elements[i], elements[n]] = [elements[n], elements[i]]; render(); updatePropertiesPanel(); }
